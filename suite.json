@@ -73,6 +73,15 @@
       "category": "Generators",
       "description": "A sheet of holographic foil you can hang, drape, drop and drag. Grooves split moving studio lights into rainbows; print kinegrams, foil stamps or ink from your own artwork. Exports PNG and looping MP4.",
       "preview": "jjaro.svg"
+    },
+    {
+      "id": "spht",
+      "name": "SPHT",
+      "app": "apps/spht",
+      "path": "spht/",
+      "category": "Generators",
+      "description": "Runners on a grid of cells spray sparks up, down and sideways and leave fading trails and path lines, as tiles or dots, with a datamosh-like melt, glow and palette switches. Exports PNG, SVG and MP4.",
+      "preview": "spht.svg"
     }
   ]
 }

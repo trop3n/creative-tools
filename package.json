@@ -15,7 +15,7 @@
     "serve": "node scripts/serve.mjs",
     "dev:durandal": "node scripts/check-node.cjs && npm run dev -w @studio/durandal",
     "build:durandal": "node scripts/check-node.cjs && npm run build -w @studio/durandal",
-    "test": "node scripts/check-node.cjs && npm test -w @studio/core -w @studio/tycho -w @studio/thoth -w @studio/pfhor -w @studio/jjaro -w @studio/glyf",
+    "test": "node scripts/check-node.cjs && npm test -w @studio/core -w @studio/tycho -w @studio/thoth -w @studio/pfhor -w @studio/jjaro -w @studio/glyf -w @studio/spht",
     "dev:leela": "node scripts/check-node.cjs && npm run dev -w @studio/leela",
     "build:leela": "node scripts/check-node.cjs && npm run build -w @studio/leela",
     "dev:bloom": "node scripts/check-node.cjs && npm run dev -w @studio/bloom",
@@ -27,7 +27,9 @@
     "dev:pfhor": "node scripts/check-node.cjs && npm run dev -w @studio/pfhor",
     "build:pfhor": "node scripts/check-node.cjs && npm run build -w @studio/pfhor",
     "dev:jjaro": "node scripts/check-node.cjs && npm run dev -w @studio/jjaro",
-    "build:jjaro": "node scripts/check-node.cjs && npm run build -w @studio/jjaro"
+    "build:jjaro": "node scripts/check-node.cjs && npm run build -w @studio/jjaro",
+    "dev:spht": "node scripts/check-node.cjs && npm run dev -w @studio/spht",
+    "build:spht": "node scripts/check-node.cjs && npm run build -w @studio/spht"
   },
   "engines": {
     "node": ">=22"
