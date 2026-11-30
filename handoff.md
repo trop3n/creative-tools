@@ -1,6 +1,6 @@
 # Handoff — creative-tools, Nov. 18–26, 2026
 
-**Current state (Nov. 28):** All work is committed and pushed; `main` matches `origin/main`. The only local change is `packages/build/inline.js` (line endings only; leave it out of commits). The suite runs from `25f2985` in LXC container 105 on `pve` (see below).
+**Current state (Nov. 29):** All work is committed and pushed; `main` matches `origin/main`. The only local change is `packages/build/inline.js` (line endings or file mode only; leave it out of commits). The suite runs from `21de07c` (SPHT added) in LXC container 105 on `pve` (see below).
 
 The suite holds ten apps: `launcher`, `glyf`, `durandal`, `leela`, `bloom`, `tycho`, `thoth`, `pfhor`, `jjaro` and `spht` (added Nov. 29, see below). All are registered in `suite.json` and have `dev:` and `build:` scripts in the root `package.json`. Shared code lives in `packages/core` (dither engine, gradient engine, `encodeFramesToMp4`, hand-off store). `npm test` runs the engine checks for core, TYCHO, THOTH, PFHOR, JJARO, GLYF and SPHT; all pass.
 
@@ -18,7 +18,7 @@ npm run build          # whole suite → dist/
 | B (run in `~`, used a temporary worktree) | BLOOM | `~/creative/specs/1stave-effects/01-procedural-botanical.md` |
 | Nov. 19–20 | TYCHO, THOTH, PFHOR, DURANDAL polish, deploy, JJARO | the 1stAve specs, then `holocloth-research` on kaizen |
 
-**Hosted** (last deploy `25f2985`) in LXC container 105 (`creative-tools`) on `pve`, the Proxmox host: **https://creative-tools.tail5e1c3e.ts.net/**, tailnet only. It moved there from the host itself on Nov. 21; the old `pve.tail5e1c3e.ts.net` address no longer serves anything.
+**Hosted** (last deploy `21de07c`) in LXC container 105 (`creative-tools`) on `pve`, the Proxmox host: **https://creative-tools.tail5e1c3e.ts.net/**, tailnet only. It moved there from the host itself on Nov. 21; the old `pve.tail5e1c3e.ts.net` address no longer serves anything.
 
 - Container: unprivileged Debian 13, 1 core, 256 MB, 2 GB on `local-lvm`, 10.10.5.205 on `vmbr0`, starts at boot, `/dev/net/tun` passed through (same pattern as etch and garage). It runs only Tailscale; nothing else was installed.
 - Files live in `/srv/creative-tools` inside the container. `tailscale serve` shares that folder over HTTPS (the webcam and clipboard need HTTPS).
@@ -28,6 +28,7 @@ npm run build          # whole suite → dist/
   tar -C dist -cf - . | ssh root@creative-tools 'set -e; mkdir -p /srv/creative-tools.new && tar -C /srv/creative-tools.new -xf - && rm -rf /srv/creative-tools && mv /srv/creative-tools.new /srv/creative-tools && chmod -R a+rX /srv/creative-tools'
   ```
   `tailscale serve` keeps pointing at the folder, so no restart is needed.
+- Redeploy from WSL (the desktop, Nov. 29): the same `tar | ssh` works from Linux, with two catches. Tailscale SSH in the container asks for a browser check the first time from a machine (it prints a login.tailscale.com link and waits). And full-size TCP packets from WSL's `tailscale0` to the container are dropped (a path-MTU black hole), so the SSH handshake and the copy stall, and so do HTTPS page loads from WSL; small packets get through. `~/.ssh/config` there sends `creative-tools` through `~/bin/ssh-small-mss.py` (a ProxyCommand that connects with a 1000-byte MSS); with it the 18 MB copy takes about 25 s. To check the live site from WSL, tunnel it: `ssh -N -L 18443:100.64.143.106:443 creative-tools`, then `curl --resolve creative-tools.tail5e1c3e.ts.net:18443:127.0.0.1 https://creative-tools.tail5e1c3e.ts.net:18443/`. Whether a Windows browser on the desktop (its own Tailscale node) has the same problem wasn't checked.
 - Moving to the new address left saved looks and recent projects behind (they're kept per address in the browser). Project files on disk still open.
 - Undo: on `pve`, `pct stop 105 && pct destroy 105`, and remove the `creative-tools` machine from the Tailscale admin console.
 
