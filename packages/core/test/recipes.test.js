@@ -30,6 +30,15 @@ test('a tool records its own step on top of what it was given', () => {
   assert.equal(R.canRunAsVideo(r), false); // this tool registered no video render
 });
 
+test('canVideo says whether the tool can make video from what it shows now', () => {
+  let moving = true;
+  R.registerRecipeTool({getSettings: () => ({}), renderStill: async () => null, renderVideo: async () => null, canVideo: () => moving});
+  R.noteStart();
+  assert.equal(R.currentRecipe()[0].video, true);
+  moving = false; // e.g. GLYF's Patterns: stills only, though GLYF can render video elsewhere
+  assert.equal(R.currentRecipe()[0].video, false);
+});
+
 test('saved recipes: same name replaces, bad steps are refused, delete works', () => {
   let calls = 0;
   const stop = R.watchRecipes(() => calls++);

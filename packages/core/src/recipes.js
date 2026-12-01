@@ -12,8 +12,8 @@
 // asks for a picture when it runs.
 //
 // Each tool registers its hooks once: registerRecipeTool({getSettings, applySettings,
-// setSize, load, ready, renderStill, renderVideo, toast}) and tells recipes what it was
-// given (noteIncoming / noteStart).
+// setSize, load, ready, renderStill, renderVideo, canVideo, toast}) and tells recipes what
+// it was given (noteIncoming / noteStart).
 import {readJSON, writeJSON} from './storage.js';
 import {TOOL_NAMES, currentTool, setRecipeHook, runStore} from './suite.js';
 import {saveFile, slug} from './files.js';
@@ -37,7 +37,8 @@ export function currentRecipe(kind = 'image') {
   if (!hooks || !tool) return null;
   let settings;
   try { settings = JSON.parse(JSON.stringify(hooks.getSettings())); } catch (e) { return null; }
-  return [...(incoming || []), {tool, settings, kind, video: !!hooks.renderVideo}];
+  // canVideo (optional): whether the tool can make video from what it shows now; else any tool with renderVideo can.
+  return [...(incoming || []), {tool, settings, kind, video: hooks.canVideo ? !!hooks.canVideo() : !!hooks.renderVideo}];
 }
 setRecipeHook(currentRecipe);
 

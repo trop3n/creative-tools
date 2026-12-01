@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build && studio-inline && node scripts/artifact.mjs",
     "preview": "vite preview",
-    "test": "node --no-warnings scripts/match-check.mjs && node --no-warnings scripts/families-check.mjs"
+    "test": "node --no-warnings scripts/match-check.mjs && node --no-warnings scripts/families-check.mjs && node --no-warnings scripts/layouts-check.mjs"
   },
   "devDependencies": {
     "@studio/build": "*",
@@ -22,5 +22,5 @@
     "@studio/core": "*",
     "@studio/theme": "*"
   },
-  "description": "GLYF shape studio: draw glyphs, then use them as the characters of a dithered image or video."
+  "description": "GLYF shape studio: draw glyphs, lay them out as generative SVG patterns, or use them as the characters of a dithered image or video."
 }

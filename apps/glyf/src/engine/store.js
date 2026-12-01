@@ -5,6 +5,7 @@ import {readJSON, writeJSON, saveFile as coreSave, publishGlyphs} from '@studio/
 import {seedLib, tileShapes, TILE_NAMES, uid, clone, parseSVG, moveEl, xfEl, xfLocal, glyphSVG, shapeInner, slug, setMode, modeOf, rotateEl, scaleEl, fitBox} from './shapes.js';
 import {CUSTOM, cleanSide} from '@studio/core/frames';
 import {FAMILY, FAMILIES, buildFamily, defaults} from './families.js';
+import {LAYOUT, LAYOUTS} from './layouts.js';
 
 /** Read (one argument) or write (two arguments) a JSON value in localStorage. */
 export function store(key, val) {
@@ -32,18 +33,35 @@ export const GEN_DEFAULT = {
   ribCount: 5, ribWidth: 0.09, ribWander: 0.6, ribPatches: 3, ribLoop: 10, ribSeed: 1, ribLoops: 1, // Ribbons source
 };
 
+/** Patterns: the chosen layout, each layout's settings and glyphs, and the colors and frame they share. */
+export const PAT_DEFAULT = {
+  id: LAYOUTS[0].id, tag: '', params: {}, glyphs: {}, // params and glyphs (library ids) per layout
+  color: 'ink', ink: '#00304e', paper: '#dfdfdf', palette: PALETTES[0].colors.slice(), transparent: false,
+  frame: '1:1', customW: CUSTOM.w, customH: CUSTOM.h, long: 2048, margin: 0.06,
+};
+const loadPat = () => {
+  const p = Object.assign({}, PAT_DEFAULT, store('glyf.pat.v1') || {});
+  if (!LAYOUT[p.id]) p.id = PAT_DEFAULT.id;
+  if (!p.params || typeof p.params !== 'object') p.params = {};
+  if (!p.glyphs || typeof p.glyphs !== 'object') p.glyphs = {};
+  return p;
+};
+const viewOf = h => (h === '#shapes' ? 'shapes' : h === '#patterns' || /^#pattern=/.test(h) ? 'patterns' : 'gen');
+
 let lib = store('glyf.lib.v1');
 if (!lib || !Array.isArray(lib.shapes) || !lib.shapes.length) lib = seedLib();
 // Libraries from before the tiles get them once, at the end and out of the set.
 else if (!lib.tiles) { lib.shapes.push(...tileShapes()); lib.tiles = true; store('glyf.lib.v1', lib); }
 
 export const S = {
-  view: location.hash === '#shapes' ? 'shapes' : 'gen',
+  view: viewOf(location.hash),
   lib,
   ed: {id: (lib.shapes[15] || lib.shapes[0]).id, mode: 'draw', tool: 'select', cut: false, clip: false, lineW: 10, sel: -1, snap: 12.5, poly: null, hist: []},
   // The shape catalog: the chosen family, a tag filter, and each family's last settings.
   cat: Object.assign({family: FAMILIES[0].id, tag: '', params: {}}, store('glyf.cat.v1') || {}),
   gen: Object.assign({}, GEN_DEFAULT, store('glyf.gen.v1') || {}),
+  pat: loadPat(),
+  patTemp: null,    // a recipe's own glyphs for one layout ({id, glyphs}), until that layout's glyphs are changed
   recipeSet: null,  // a recipe's own glyphs, used instead of the library's set until the library changes
   cov: {},          // glyph id -> ink coverage 0..1
   ramp: [],         // glyphs in the active ramp, light to dark
@@ -84,6 +102,9 @@ export function publishSet() {
 }
 publishSet();
 export const saveGen = () => store('glyf.gen.v1', S.gen);
+let patT;
+export const savePat = () => { clearTimeout(patT); patT = setTimeout(() => store('glyf.pat.v1', S.pat), 200); };
+export {viewOf};
 const saveCat = () => store('glyf.cat.v1', S.cat);
 /** The catalog's current family and its settings (defaults filled in). */
 export const catFamily = () => FAMILY[S.cat.family] || FAMILIES[0];

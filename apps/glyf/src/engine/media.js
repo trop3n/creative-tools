@@ -10,10 +10,11 @@ import {render, schedule, getOutCanvas, fileBase, renderSettled, pngBlob, setGen
 import {fixedSize, frameRatio, FRAME_RATIOS, CUSTOM, cleanSide} from '@studio/core/frames';
 import {drawRibbons} from './ribbons.js';
 import {drawPattern, PATTERNS} from './patterns.js';
+import {patternRecipe} from './pattern-app.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 /** Internal source state; S.media mirrors what the UI shows. */
-export const media = {src: null, kind: 'sample', exporting: false, vid: null, file: null, dispose: null, recorder: null};
+export const media = {src: null, kind: 'sample', exporting: false, vid: null, file: null, dispose: null, recorder: null, given: null};
 const M = () => S.media;
 const SAMPLE_NAMES = {sphere: 'Spheres', rings: 'Rings', ramp: 'Ramp', ribbons: 'Ribbons', pattern: 'Pattern'};
 
@@ -50,8 +51,25 @@ function setSource(canvas, kind, label) {
   Object.assign(M(), {kind, label, playing: false, time: 0, duration: 0});
   emit(); schedule();
 }
+// What Generate was given (a file, the camera, or nothing for a sample), kept so recipes
+// record it again when Generate comes back after Patterns, which always starts a chain.
+const given = f => { media.given = f; if (S.view !== 'patterns') noteIncoming(f); };
+const fresh = () => { media.given = null; noteStart(); };
+
+/** Show a view: 'shapes', 'gen' or 'patterns'. The address follows; a video pauses while hidden. */
+export function setView(v) {
+  const next = v === 'shapes' || v === 'patterns' ? v : 'gen', h = next === 'gen' ? '#generate' : '#' + next;
+  if (location.hash !== h) history.replaceState(null, '', h);
+  if (S.view === next) return;
+  S.view = next;
+  if (next === 'gen') { resumeForShown(); media.given ? noteIncoming(media.given) : noteStart(); }
+  else pauseForHidden();
+  if (next === 'patterns') noteStart();
+  emit();
+}
+
 export function useSample(kind) {
-  stopVideo(); S.gen.sample = kind; saveGen(); noteStart();
+  stopVideo(); S.gen.sample = kind; saveGen(); fresh();
   if (kind === 'ribbons') return startRibbons();
   if (kind === 'pattern') return startPattern();
   setSource(sampleCanvas(kind), 'sample', SAMPLE_NAMES[kind] + ' (sample)');
@@ -77,32 +95,39 @@ export function initSource() {
 // glyphs of the set, so a later library edit or another browser makes the same picture.
 // The glyphs are used for this run only (S.recipeSet); the library isn't touched.
 const nextFrame = () => new Promise(r => requestAnimationFrame(r));
+// While Patterns shows, a step is the pattern's settings and glyphs instead ({view: 'patterns', pattern}).
 const recipeHooks = {
   toast,
-  getSettings: () => ({gen: S.gen, glyphs: genSet().map(s => ({name: s.name, els: s.els}))}),
+  getSettings: () => (S.view === 'patterns' ? {view: 'patterns', pattern: patternRecipe.get()} : {gen: S.gen, glyphs: genSet().map(s => ({name: s.name, els: s.els}))}),
   applySettings(s) {
     if (!s || typeof s !== 'object') return;
+    if (s.view === 'patterns') { patternRecipe.apply(s.pattern); setView('patterns'); return; }
     Object.assign(S.gen, cleanGen(s.gen)); saveGen();
     if (Array.isArray(s.glyphs)) useRecipeSet(s.glyphs);
-    if (S.view !== 'gen') { S.view = 'gen'; history.replaceState(null, '', '#generate'); }
+    setView('gen');
     if (SAMPLE_NAMES[S.gen.sample]) useSample(S.gen.sample); else { emit(); schedule(); }
   },
   setSize(w, h) {
+    if (S.view === 'patterns') return patternRecipe.setSize(w, h);
     setGen('customW', cleanSide(w, S.gen.customW));
     setGen('customH', cleanSide(h, S.gen.customH));
     setGen('frame', CUSTOM.id);
   },
   async load(f) {
+    if (S.view === 'patterns') throw new Error("GLYF's Patterns don't take a picture in");
     if (!isMediaFile(f)) throw new Error(`${f.name} is not an image or a video`);
     await loadMediaFile(f);
     if (M().label !== f.name) throw new Error(`could not open ${f.name}`);
   },
   async ready() {
+    if (S.view === 'patterns') return patternRecipe.ready();
     for (let n = 0; !getOutCanvas() && n < 600; n++) await nextFrame(); // the stage's canvas mounts with the page
     if (!(await renderSettled())) throw new Error(S.ramp.length ? 'there is nothing to show' : 'the glyph set has no glyphs with ink');
   },
-  renderStill: pngBlob,
+  renderStill: () => (S.view === 'patterns' ? patternRecipe.still() : pngBlob()),
+  canVideo: () => S.view === 'gen' && (media.kind === 'video' || media.kind === 'ribbons'),
   async renderVideo() {
+    if (S.view === 'patterns') throw new Error("GLYF's Patterns make stills, not video");
     let out = null;
     const take = res => { if (!res.cancelled) out = {blob: res.blob, name: fileBase() + '.mp4'}; };
     if (media.kind === 'video' && media.vid) await videoMp4(take);
@@ -227,7 +252,7 @@ export async function loadMediaFile(f) {
   if (!isMediaFile(f)) return toast('Choose an image or video file', 'error');
   try {
     const c = await loadImageFile(f);
-    stopVideo(); S.gen.sample = null; setSource(c, 'image', f.name); noteIncoming(f);
+    stopVideo(); S.gen.sample = null; setSource(c, 'image', f.name); given(f);
   } catch (e) { toast(e.message, 'error'); }
 }
 
@@ -262,7 +287,7 @@ export async function loadVideoFile(f) {
   let src;
   try { src = await openVideoFile(f, {muted: !M().sound, volume: M().volume}); }
   catch (e) { return toast(e.message, 'error'); }
-  stopVideo(); noteIncoming(f);
+  stopVideo(); given(f);
   const v = src.video;
   media.vid = v; media.file = f; media.dispose = src.dispose; lastVT = -1; S.gen.sample = null;
   setSource(frameCanvasFor(v), 'video', f.name);
@@ -325,7 +350,7 @@ export async function startWebcam(deviceId, live) {
   let cam;
   try { cam = await (live ? openLiveSource(live.id, 'Live: ' + live.name) : openWebcam(deviceId)); }
   catch (e) { return toast(live ? e.message : cameraErrorMessage(e), 'error'); }
-  stopVideo(); noteIncoming({name: 'camera'});
+  stopVideo(); given({name: 'camera'});
   media.vid = cam.video; media.dispose = cam.dispose; lastVT = -1; S.gen.sample = null;
   M().cams = cam.cameras; M().camId = cam.deviceId; M().live = !!live;
   setSource(frameCanvasFor(cam.video), 'camera', cam.label);

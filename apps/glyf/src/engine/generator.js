@@ -37,6 +37,9 @@ function rasterGlyph(shape) {
   return p;
 }
 
+/** A glyph's ink coverage, 0..1 (shared with Patterns, which order glyphs light to dark). */
+export const glyphCoverage = shape => rasterGlyph(shape).then(r => r.cov);
+
 /** A glyph's ink as a GRID × GRID patch, drawn at its size in the cell (the gap around it). */
 const patchCache = new WeakMap();
 function glyphPatch(cv, gap) {

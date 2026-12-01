@@ -8,7 +8,7 @@
       "app": "apps/glyf",
       "path": "glyf/",
       "category": "Generators",
-      "description": "Draw geometric glyphs on a snap grid, then use them as the characters of a dithered image, video or webcam feed. Exports PNG, SVG and MP4.",
+      "description": "Draw geometric glyphs on a snap grid, lay them out as generative SVG patterns, or use them as the characters of a dithered image, video or webcam feed. Exports PNG, SVG and MP4.",
       "preview": "glyf.svg"
     },
     {
