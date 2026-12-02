@@ -12,7 +12,7 @@
 // neighbors to send to: currentTool() is null and the UI hides these parts.
 import {readJSON, writeJSON} from './storage.js';
 
-export const TOOL_NAMES = {glyf: 'GLYF', durandal: 'DURANDAL', leela: 'LEELA', bloom: 'BLOOM', tycho: 'TYCHO', thoth: 'THOTH', pfhor: 'PFHOR', jjaro: 'JJARO', spht: 'SPHT'};
+export const TOOL_NAMES = {glyf: 'GLYF', durandal: 'DURANDAL', leela: 'LEELA', bloom: 'BLOOM', tycho: 'TYCHO', thoth: 'THOTH', pfhor: 'PFHOR', jjaro: 'JJARO', spht: 'SPHT', traxus: 'TRAXUS'};
 /** Tools that take a picture in, and what kinds: image, video. */
 export const RECEIVERS = {
   durandal: ['image', 'video'],
@@ -20,6 +20,7 @@ export const RECEIVERS = {
   thoth: ['image', 'video'],
   pfhor: ['image', 'video'],
   jjaro: ['image'],
+  traxus: ['image', 'video'],
 };
 
 /** This tool's id when it runs inside the built suite (/<id>/), else null. */

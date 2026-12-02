@@ -1,0 +1,27 @@
+{
+  "name": "@studio/traxus",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && studio-inline && node scripts/artifact.mjs",
+    "preview": "vite preview",
+    "test": "node --no-warnings scripts/sanity.mjs",
+    "preview-card": "node --no-warnings scripts/preview.mjs"
+  },
+  "devDependencies": {
+    "@studio/build": "*",
+    "@astryxdesign/cli": "0.7.16"
+  },
+  "dependencies": {
+    "@astryxdesign/core": "0.7.16",
+    "@stylexjs/stylex": "^0.19.2",
+    "lucide-react": "^1.74.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "@studio/core": "*",
+    "@studio/theme": "*"
+  },
+  "description": "TRAXUS: Escher-style interlocking tiles in 16 symmetries, drawn by hand or generated, with fills, glyph detail and seamless motion loops; and a kaleidoscope that folds a picture, video or webcam through the 17 wallpaper groups. Exports PNG, SVG and MP4."
+}

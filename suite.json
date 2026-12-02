@@ -82,6 +82,15 @@
       "category": "Generators",
       "description": "Runners on a grid of cells spray sparks up, down and sideways and leave fading trails and path lines, as tiles or dots, with a datamosh-like melt, glow and palette switches. Exports PNG, SVG and MP4.",
       "preview": "spht.svg"
+    },
+    {
+      "id": "traxus",
+      "name": "TRAXUS",
+      "app": "apps/traxus",
+      "path": "traxus/",
+      "category": "Generators",
+      "description": "Draw Escher-style interlocking tiles in 16 symmetries, or generate them, and fill the frame with color, glyph detail and seamless motion loops. A kaleidoscope view folds a picture, video or webcam through the 17 wallpaper groups. Exports PNG, SVG and MP4.",
+      "preview": "traxus.svg"
     }
   ]
 }
