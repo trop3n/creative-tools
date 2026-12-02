@@ -13,7 +13,9 @@
     "./video-export": "./src/video-export.js",
     "./frames": "./src/frames.js",
     "./dither": "./src/dither/index.js",
-    "./gradient": "./src/gradient/index.js"
+    "./gradient": "./src/gradient/index.js",
+    "./tiling": "./src/tiling/index.js",
+    "./kaleido": "./src/kaleido/index.js"
   },
   "dependencies": {
     "mp4-muxer": "5.2.1"
