@@ -17,6 +17,7 @@ import {
 import {frameAt, tilesMoves} from './motion.js';
 import {planFrame, drawPlan, drawEdit, drawFrame, baseTile, reachIn, sameHandle, check, drawableDetails, linePx} from './draw.js';
 import {kaleidoMoves} from './kaleido-motion.js';
+import {glyphSets, glyphOptions} from './glyph-set.js';
 import {S, emit, useStore, toast, persist, currentState, FPS, newSeed, saved, prefersStill} from './core.js';
 import {
   drawKal, kalTick, kalExportDims, kalStillBlob, kalRenderMP4, kalExportMP4, kalExportPNG as kalExportPNGRun,
@@ -193,8 +194,8 @@ const shownPhase = () => (editing() ? 0 : phase());
 /** The glyph detail ready to draw at `size` (a glyph image per detail, in its color). */
 function marksFor(cfg, size) {
   return drawableDetails(cfg, (gid, color) => {
-    const mask = masks.get(size + '|' + gid);
-    return mask ? {img: tintGlyph(mask, color)} : null;
+    const m = masks.get(size + '|' + gid);
+    return m ? {img: tintGlyph(m.mask, color)} : null;
   });
 }
 
@@ -246,7 +247,9 @@ function tick(now) {
   raf = requestAnimationFrame(tick);
   const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
   last = now;
-  if (S.exporting || S.busy) return;
+  // An export renders its own frames; a recording (webcam or live window) records the stage, so
+  // the stage keeps playing for it.
+  if (S.busy || (S.exporting && !S.exporting.recording)) return;
   const moving = S.playing && !S.drag && (S.view === 'tiles' ? !S.edit && tilesMoves(S.config) : kaleidoMoves(S.kaleido) || S.media?.kind === 'video' || S.media?.kind === 'camera');
   if (moving) {
     if (S.view === 'tiles') S.time = (S.time + dt) % S.config.loop;
@@ -393,40 +396,35 @@ export function keydown(ev) {
 
 /* ---------- GLYF's glyphs ---------- */
 // TRAXUS draws glyphs from GLYF's shared set (GLYF publishes it when it opens). Until GLYF has
-// been opened once, a small built-in set stands in, so the Detail section has something to show.
-const BUILTIN_GLYPHS = [
-  {id: 'traxus-dot', name: 'Dot', svg: '<circle cx="50" cy="50" r="34" fill="currentColor"/>'},
-  {id: 'traxus-ring', name: 'Ring', svg: '<circle cx="50" cy="50" r="37" fill="none" stroke="currentColor" stroke-width="11"/>'},
-  {id: 'traxus-triangle', name: 'Triangle', svg: '<path d="M50 12 90 84H10Z" fill="currentColor"/>'},
-  {id: 'traxus-square', name: 'Square', svg: '<rect x="16" y="16" width="68" height="68" fill="currentColor"/>'},
-  {id: 'traxus-diamond', name: 'Diamond', svg: '<path d="M50 8 92 50 50 92 8 50Z" fill="currentColor"/>'},
-  {id: 'traxus-star', name: 'Star', svg: '<path d="M50 6 61 37 95 38 68 58 78 91 50 71 22 91 32 58 5 38 39 37Z" fill="currentColor"/>'},
-  {id: 'traxus-plus', name: 'Plus', svg: '<path d="M40 10h20v30h30v20H60v30H40V60H10V40h30Z" fill="currentColor"/>'},
-  {id: 'traxus-bar', name: 'Bar', svg: '<rect x="8" y="40" width="84" height="20" fill="currentColor"/>'},
-  {id: 'traxus-moon', name: 'Moon', svg: '<path d="M62 8a42 42 0 1 0 30 72 46 46 0 0 1-30-72Z" fill="currentColor"/>'},
-  {id: 'traxus-chevron', name: 'Chevron', svg: '<path d="M10 30 50 66 90 30v24L50 90 10 54Z" fill="currentColor"/>'},
-  {id: 'traxus-eye', name: 'Eye', svg: '<path d="M50 22C28 22 12 50 12 50s16 28 38 28 38-28 38-28-16-28-38-28Zm0 44a16 16 0 1 1 0-32 16 16 0 0 1 0 32Z" fill="currentColor"/>'},
-  {id: 'traxus-grain', name: 'Grain', svg: '<g fill="currentColor"><circle cx="26" cy="26" r="9"/><circle cx="62" cy="22" r="7"/><circle cx="80" cy="50" r="10"/><circle cx="40" cy="56" r="12"/><circle cx="66" cy="80" r="8"/><circle cx="22" cy="80" r="6"/></g>'},
-];
-let glyphList = [], glyphLoad = 0;
-const masks = new Map(); // `${size}|${gid}` → the glyph's ink as a canvas (alpha mask)
+// been opened once, a small built-in set stands in (glyph-set.js), so the Detail section has
+// something to show; the stand-ins stay drawable after GLYF's set arrives.
+let glyphList = [], drawList = [], glyphLoad = 0; // the pickers' set; every glyph a detail can name
+const masks = new Map(); // `${size}|${gid}` → {mask: the glyph's ink as a canvas (alpha mask), n: its glyph load}
 /** Rasterize the glyphs at `size` and keep their masks. Resolves once they are ready. */
 function loadMasks(size) {
-  const n = glyphLoad;
-  return rasterGlyphs(glyphList, size).then(rs => {
+  const n = glyphLoad, list = drawList;
+  return rasterGlyphs(list, size).then(rs => {
     if (n !== glyphLoad) return;
-    rs.forEach((r, i) => { if (r.mask) masks.set(size + '|' + glyphList[i].id, r.mask); });
+    rs.forEach((r, i) => { if (r.mask) masks.set(size + '|' + list[i].id, {mask: r.mask, n}); });
   });
 }
 function loadGlyphs() {
   glyphLoad++;
-  const shared = suiteGlyphs();
-  glyphList = shared.length ? shared : BUILTIN_GLYPHS;
-  S.glyphs = Object.fromEntries(glyphList.map(g => [g.id, g]));
+  const shared = suiteGlyphs(), sets = glyphSets(shared);
+  glyphList = sets.pick;
+  drawList = sets.draw;
+  S.glyphs = Object.fromEntries(drawList.map(g => [g.id, g]));
   S.glyphCount = shared.length;
   S.glyphsReady = false;
   const n = glyphLoad;
-  loadMasks(stageGlyphSize).then(() => loadMasks(256)).then(() => {
+  loadMasks(stageGlyphSize).then(() => {
+    if (n !== glyphLoad) return;
+    // Drop the last set's masks once this one's are in (keeping them until then saves a blink): a
+    // glyph GLYF removed or changed must not stay on the stage and in PNGs after it left the SVG.
+    for (const [k, m] of masks) if (m.n !== n) masks.delete(k);
+    draw();
+    return loadMasks(256);
+  }).then(() => {
     if (n !== glyphLoad) return;
     S.glyphsReady = true;
     draw();
@@ -437,10 +435,10 @@ if (typeof window !== 'undefined') { loadGlyphs(); watchGlyphs(loadGlyphs); }
 function setStageGlyphSize(size) {
   if (size === stageGlyphSize) return;
   stageGlyphSize = size;
-  if (glyphList.length) loadMasks(size).then(draw);
+  if (drawList.length) loadMasks(size).then(draw);
 }
-/** The glyph set for the Detail pickers. */
-export const glyphChoices = () => glyphList.map(g => ({value: g.id, label: g.name || 'Glyph'}));
+/** The options for a Detail picker whose detail is on glyph `gid`. */
+export const glyphChoices = gid => glyphOptions(glyphList, drawList, gid);
 export const usesBuiltinGlyphs = () => !suiteGlyphs().length;
 
 /** Marks (detail glyphs with their images) for a w × h export. */

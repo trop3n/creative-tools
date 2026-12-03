@@ -307,14 +307,13 @@ function FillSection() {
 
 function DetailSection() {
   const {config: c} = useStore();
-  const glyphs = glyphChoices();
   return (
     <InspectorSection title="Detail">
       {c.details.map((d, i) => (
         <VStack key={i} gap={2}>
           <InspectorRow label={`Glyph ${i + 1}`}>
             <StackItem size="fill">
-              <Selector label={`Glyph ${i + 1}`} isLabelHidden size="sm" width="100%" value={d.gid} options={glyphs} onChange={v => setDetail(i, {gid: v})} />
+              <Selector label={`Glyph ${i + 1}`} isLabelHidden size="sm" width="100%" value={d.gid} options={glyphChoices(d.gid)} onChange={v => setDetail(i, {gid: v})} />
             </StackItem>
             <IconButton label={`Remove glyph ${i + 1}`} tooltip="Remove" size="sm" variant="ghost" icon={<Icon icon={Trash2} size={ICON} />} onClick={() => removeDetail(i)} />
           </InspectorRow>

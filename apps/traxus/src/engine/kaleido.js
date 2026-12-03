@@ -295,7 +295,7 @@ export async function kalRenderMP4() {
   if (!canEncodeVideo()) throw new Error('Video export needs Chrome or Edge');
   const [w, h] = kalExportDims(), name = kalName();
   cancelExport = false;
-  if (m.kind === 'camera') return recordStage(name);
+  if (m.kind === 'camera') return recordStage(name, m.live ? 'Recording the live picture' : 'Recording the camera');
   const v = m.kind === 'video' ? m.video : null;
   const wholeVideo = v && k.matchVideo && isFinite(v.duration) && v.duration > 0;
   const loops = k.loops || 1, seconds = wholeVideo ? v.duration : k.loop * loops, frames = Math.max(2, Math.round(seconds * FPS));
@@ -340,18 +340,23 @@ export async function kalRenderMP4() {
     emit();
   }
 }
-/** A webcam or live window: record the stage as it plays, for whole loops. */
-async function recordStage(name) {
+/**
+ * A webcam or live window: record the stage as it plays, for whole loops. `recording` in
+ * S.exporting keeps the frame loop drawing the stage, which is what the recorder captures.
+ */
+async function recordStage(name, label) {
   if (!S.playing) { S.playing = true; emit(); }
   const seconds = S.kaleido.loop * (S.kaleido.loops || 1), rec = recordCanvas(canvas, FPS, 16e6);
-  S.exporting = {done: 0, total: Math.round(seconds * FPS), label: 'Recording the camera'};
+  S.exporting = {done: 0, total: Math.round(seconds * FPS), label, recording: true};
   emit();
-  const t0 = performance.now();
-  const timer = setInterval(() => { S.exporting = {...S.exporting, done: Math.min(S.exporting.total, Math.round(((performance.now() - t0) / 1000) * FPS))}; if (cancelExport) rec.discard(); emit(); }, 250);
+  const t0 = performance.now(), end = t0 + seconds * 1000;
+  const timer = setInterval(() => { S.exporting = {...S.exporting, done: Math.min(S.exporting.total, Math.round(((performance.now() - t0) / 1000) * FPS))}; emit(); }, 250);
   try {
-    await new Promise(r => setTimeout(r, seconds * 1000));
-    const {blob, ext} = cancelExport ? {blob: null, ext: 'mp4'} : await rec.stop();
-    return blob ? {blob, name: name + '.' + ext, codecNote: ext === 'mp4' ? '' : ' (saved as WebM: this browser cannot record MP4)'} : null;
+    while (performance.now() < end && !cancelExport) await new Promise(r => setTimeout(r, 100));
+    if (cancelExport) { rec.discard(); return null; }
+    const {blob, ext} = await rec.stop();
+    if (!blob?.size) throw new Error('The recording came out empty, so nothing was saved');
+    return {blob, name: name + '.' + ext, codecNote: ext === 'mp4' ? '' : ' (saved as WebM: this browser cannot record MP4)'};
   } finally {
     clearInterval(timer);
     S.exporting = null;

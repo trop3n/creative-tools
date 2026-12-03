@@ -12,11 +12,29 @@ import {
 import {frameAt, morphTarget, tilesMoves} from '../src/engine/motion.js';
 import {kaleidoParams, kaleidoMoves} from '../src/engine/kaleido-motion.js';
 import {planFrame} from '../src/engine/draw.js';
+import {BUILTIN_GLYPHS, glyphSets, glyphOptions} from '../src/engine/glyph-set.js';
 
 let checks = 0;
 const ok = (cond, msg) => { checks++; assert.ok(cond, msg); };
 const same = (a, b, msg) => { checks++; assert.deepEqual(a, b, msg); };
 const json = v => JSON.stringify(v);
+
+/* ---------- glyph sets: the stand-ins stay drawable after GLYF's set arrives ---------- */
+{
+  const none = glyphSets([]);
+  ok(none.pick === BUILTIN_GLYPHS && none.draw === BUILTIN_GLYPHS, 'without GLYF the stand-ins fill the picker and are drawable');
+  same(glyphSets(null), none, 'no shared set is an empty one');
+  const shared = [{id: 'g1', name: 'Arc', svg: '<path d="M0 0"/>'}, {id: 'traxus-dot', name: 'GLYF dot', svg: '<circle r="1"/>'}];
+  const sets = glyphSets(shared);
+  ok(sets.pick === shared, "with GLYF's set the pickers offer only GLYF's glyphs");
+  ok(sets.draw.length === shared.length + BUILTIN_GLYPHS.length - 1 && sets.draw.slice(0, 2).every((g, i) => g === shared[i]), "every stand-in stays drawable, GLYF's first");
+  ok(sets.draw.filter(g => g.id === 'traxus-dot').length === 1 && sets.draw.find(g => g.id === 'traxus-dot').name === 'GLYF dot', "GLYF's glyph wins over a stand-in with its id");
+  ok(sets.draw.some(g => g.id === 'traxus-star'), 'a detail on the star keeps a glyph to draw (stage, PNG and SVG alike)');
+  same(glyphOptions(sets.pick, sets.draw, 'g1'), [{value: 'g1', label: 'Arc'}, {value: 'traxus-dot', label: 'GLYF dot'}], "a detail on one of GLYF's glyphs gets GLYF's set");
+  same(glyphOptions(sets.pick, sets.draw, 'traxus-star').at(-1), {value: 'traxus-star', label: 'Star (stand-in)'}, 'a detail left on a stand-in shows it in its picker');
+  same(glyphOptions(sets.pick, sets.draw, 'gone').at(-1), {value: 'gone', label: 'Missing glyph'}, 'a glyph removed from GLYF shows as missing');
+  ok(glyphOptions(none.pick, none.draw, 'traxus-star').length === BUILTIN_GLYPHS.length, 'without GLYF a stand-in is simply in the set');
+}
 
 /* ---------- settings: garbage falls back, ranges hold, cleaning is idempotent ---------- */
 same(cleanConfig({}).palette, DEFAULTS.palette, 'empty config takes the default palette');
