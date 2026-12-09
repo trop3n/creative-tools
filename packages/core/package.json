@@ -15,7 +15,9 @@
     "./dither": "./src/dither/index.js",
     "./gradient": "./src/gradient/index.js",
     "./tiling": "./src/tiling/index.js",
-    "./kaleido": "./src/kaleido/index.js"
+    "./kaleido": "./src/kaleido/index.js",
+    "./mida": "./src/mida/index.js",
+    "./mida/runtime": "./src/mida/runtime.js"
   },
   "dependencies": {
     "mp4-muxer": "5.2.1"
