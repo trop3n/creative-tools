@@ -13,7 +13,7 @@ export const STARTERS = Object.freeze([
         L('Mist field', 101, {shape: 'dot', mode: 'fractal', size: 6, gap: 6, cut: 34, range: 70, density: 90, scale: 150, fill: B.mist, mouse: true, mouseStrength: 80}),
         L('Gold bloom', 202, {shape: 'rect', rounding: 60, mode: 'blobs', size: 12, gap: 2, cut: 54, range: 30, scale: 190, fill: B.gold}),
         L('Green threads', 303, {shape: 'rect', mode: 'snakes', size: 4, gap: 2, cut: 70, scale: 230, fill: B.green, speed: 2}),
-        L('Sparks', 404, {shape: 'star', mode: 'random', size: 16, gap: 22, density: 22, cut: 40, range: 60, fill: B.white, zone: 'upper', mouse: true, mouseStrength: 70}),
+        L('Sparks', 404, {shape: 'star', mode: 'random', size: 16, gap: 22, density: 22, cut: 40, range: 60, fill: B.mist, zone: 'upper', mouse: true, mouseStrength: 70}),
       ],
     },
   },
@@ -30,7 +30,7 @@ export const STARTERS = Object.freeze([
   },
   {
     id: 'survey', name: 'Survey', scene: {
-      seed: 88, background: B.white,
+      seed: 88, background: B.mist,
       layers: [
         L('Contour, navy', 11, {shape: 'dot', mode: 'snakes', size: 4, gap: 3, cut: 62, scale: 190, fill: B.navy}),
         L('Contour, gold', 22, {shape: 'dot', mode: 'snakes', size: 4, gap: 3, cut: 68, scale: 115, fill: B.gold}),
@@ -61,7 +61,7 @@ export const STARTERS = Object.freeze([
   },
   {
     id: 'glyph-garden', name: 'Glyph garden', scene: {
-      seed: 777, background: B.white, motion: 'evolve', loop: 16,
+      seed: 777, background: B.mist, motion: 'evolve', loop: 16,
       layers: [
         L('Soil', 101, {shape: 'dot', mode: 'random', size: 3, gap: 10, density: 55, cut: 0, fill: B.slate}),
         L('Leaves', 202, {shape: 'glyph', glyphs: ['mida-leaf', 'mida-sprout'], pick: 'random', mode: 'blobs', size: 26, gap: 6, cut: 26, range: 45, scale: 180, fill: B.green}),

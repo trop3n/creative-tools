@@ -47,7 +47,7 @@ const entries = (o: Record<string, string>) => Object.entries(o).map(([value, la
 const frameOptions = () => frameIds(FRAMES).map(k => ({value: k, label: frameLabel(k)}));
 const longSideOptions = () => LONG_SIDES.map(v => ({value: String(v), label: `${v} px long side`}));
 const loopsOptions = [1, 2, 3, 4].map(n => ({value: String(n), label: `${n}`}));
-const BRAND_CHIPS = [BRAND.navy, BRAND.ink, BRAND.plum, BRAND.slate, BRAND.green, BRAND.gold, BRAND.mist, BRAND.white];
+const BRAND_CHIPS = [BRAND.navy, BRAND.ink, BRAND.plum, BRAND.slate, BRAND.green, BRAND.gold, BRAND.mist];
 
 /* ================= stage ================= */
 export function Stage() {

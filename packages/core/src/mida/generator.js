@@ -3,16 +3,15 @@
 import {rngFrom} from './noise.js';
 import {SHAPES, ZONES, MAX_SEED, cleanLayer, isGlyphShape} from './model.js';
 
-export const BRAND = Object.freeze({navy: '#00304e', ink: '#242222', mist: '#dfdfdf', slate: '#505050', plum: '#4c3046', gold: '#c99530', green: '#90a344', white: '#ffffff'});
+export const BRAND = Object.freeze({navy: '#00304e', ink: '#242222', mist: '#dfdfdf', slate: '#505050', plum: '#4c3046', gold: '#c99530', green: '#90a344'});
 const B = BRAND;
 /** Backgrounds and the brand colors that read on them. */
 export const BRAND_SETS = Object.freeze([
-  {bg: B.navy, colors: [B.gold, B.mist, B.green, B.white]},
-  {bg: B.ink, colors: [B.gold, B.mist, B.green, B.white, B.slate]},
-  {bg: B.mist, colors: [B.navy, B.plum, B.gold, B.green, B.ink]},
-  {bg: B.white, colors: [B.navy, B.gold, B.plum, B.green, B.slate]},
-  {bg: B.plum, colors: [B.gold, B.mist, B.green, B.white]},
-  {bg: B.gold, colors: [B.navy, B.ink, B.white, B.plum]},
+  {bg: B.navy, colors: [B.gold, B.mist, B.green]},
+  {bg: B.ink, colors: [B.gold, B.mist, B.green, B.slate]},
+  {bg: B.mist, colors: [B.navy, B.plum, B.gold, B.green, B.ink, B.slate]},
+  {bg: B.plum, colors: [B.gold, B.mist, B.green]},
+  {bg: B.gold, colors: [B.navy, B.ink, B.mist, B.plum]},
 ]);
 
 const SHAPE_WEIGHTS = {rect: 5, dot: 3, triangle: 2, star: 1, ascii: 1, binary: 0.5, glyph: 1.5};
