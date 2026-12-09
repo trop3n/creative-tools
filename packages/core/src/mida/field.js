@@ -52,10 +52,16 @@ function octave(m, u, v, oct, s) {
 }
 
 /**
- * The layer's field at pattern point (x, y), lattice cell (i, j), seed s, in [0, 1]. `pic` is
- * the scene's picture as {w, h, data: Uint8Array of darkness} (Picture mode), or null.
+ * The layer's field at pattern point (x, y), lattice cell (i, j), seed s, in [0, 1] (turned over
+ * when the layer inverts it). `pic` is the scene's picture as {w, h, data: Uint8Array of
+ * darkness} (Picture mode), or null.
  */
 export function fieldAt(layer, m, x, y, i, j, s, W, H, pic) {
+  const f = rawField(layer, m, x, y, i, j, s, W, H, pic);
+  return layer.invert ? 1 - f : f;
+}
+
+function rawField(layer, m, x, y, i, j, s, W, H, pic) {
   const mode = layer.mode;
   if (mode === 'random') return hash(i, j, s + 19);
   if (mode === 'image') {

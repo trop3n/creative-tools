@@ -1,0 +1,29 @@
+{
+  "name": "@studio/mida",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build && studio-inline && node scripts/artifact.mjs",
+    "preview": "vite preview",
+    "test": "node --no-warnings scripts/sanity.mjs",
+    "preview-card": "node --no-warnings scripts/preview.mjs"
+  },
+  "devDependencies": {
+    "@studio/build": "*",
+    "@astryxdesign/cli": "0.7.16",
+    "esbuild": "^0.25.0"
+  },
+  "dependencies": {
+    "@astryxdesign/core": "0.7.16",
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@stylexjs/stylex": "^0.19.2",
+    "lucide-react": "^1.74.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "@studio/core": "*",
+    "@studio/theme": "*"
+  },
+  "description": "MIDA: layered dot-grid systems. Each layer stamps dots, triangles, bars, stars, characters or GLYF glyphs on a lattice where its noise field passes a threshold, inside a region; seeded, with looping motions and a pointer that reveals marks. Exports PNG, SVG, MP4, a standalone HTML page and a React component."
+}

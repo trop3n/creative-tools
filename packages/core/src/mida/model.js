@@ -28,7 +28,7 @@ export const LAYER = Object.freeze({
   name: 'Layer', visible: true, shape: 'dot', mode: 'fractal', zone: 'full',
   fill: '#00304e', stroke: '#242222', width: 0, union: false, hollow: false,
   size: 18, gap: 3, aspect: 1, rounding: 0, x: 0, y: 0,
-  scale: 110, cut: 40, range: 0, density: 100, speed: 1,
+  scale: 110, cut: 40, range: 0, density: 100, speed: 1, invert: false,
   chars: '@%#*+=-:.', glyphs: [], pick: 'random',
   mouse: false, mouseStrength: 50, salt: 0,
 });
@@ -41,7 +41,8 @@ export const SCENE = Object.freeze({
 
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 const fin = v => typeof v === 'number' && Number.isFinite(v);
-const num = (v, lo, hi, d) => (fin(v) ? Math.min(hi, Math.max(lo, v)) : d);
+// (+ 0 turns -0 into 0, so a value reads back the same from JSON.)
+const num = (v, lo, hi, d) => (fin(v) ? Math.min(hi, Math.max(lo, v)) : d) + 0;
 const int = (v, lo, hi, d) => Math.round(num(v, lo, hi, d));
 const oneOf = (v, table, d) => (typeof v === 'string' && Object.prototype.hasOwnProperty.call(table, v) ? v : d);
 const bool = (v, d) => (typeof v === 'boolean' ? v : d);
@@ -83,6 +84,7 @@ export function cleanLayer(raw, d = LAYER) {
     range: num(l.range, 0, 100, d.range),
     density: num(l.density, 0, 100, d.density),
     speed: int(l.speed, 0, 4, d.speed),
+    invert: bool(l.invert, d.invert),
     chars: chars || d.chars,
     glyphs,
     pick: oneOf(l.pick, PICKS, d.pick),

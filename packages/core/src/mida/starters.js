@@ -10,7 +10,7 @@ export const STARTERS = Object.freeze([
     id: 'gold-dust', name: 'Gold dust', scene: {
       seed: 2147, background: B.navy, motion: 'evolve', loop: 12,
       layers: [
-        L('Mist field', 101, {shape: 'dot', mode: 'fractal', size: 6, gap: 6, cut: 34, range: 70, density: 90, scale: 150, fill: B.mist}),
+        L('Mist field', 101, {shape: 'dot', mode: 'fractal', size: 6, gap: 6, cut: 34, range: 70, density: 90, scale: 150, fill: B.mist, mouse: true, mouseStrength: 80}),
         L('Gold bloom', 202, {shape: 'rect', rounding: 60, mode: 'blobs', size: 12, gap: 2, cut: 54, range: 30, scale: 190, fill: B.gold}),
         L('Green threads', 303, {shape: 'rect', mode: 'snakes', size: 4, gap: 2, cut: 70, scale: 230, fill: B.green, speed: 2}),
         L('Sparks', 404, {shape: 'star', mode: 'random', size: 16, gap: 22, density: 22, cut: 40, range: 60, fill: B.white, zone: 'upper', mouse: true, mouseStrength: 70}),
@@ -22,6 +22,8 @@ export const STARTERS = Object.freeze([
       seed: 512, background: B.ink, motion: 'slide', along: 'down', loop: 24,
       layers: [
         L('Shading', 101, {shape: 'ascii', chars: '@%#*+=-:.', pick: 'field', aspect: 0.62, mode: 'fractal', size: 18, gap: 2, cut: 22, range: 25, scale: 170, fill: B.mist}),
+        // Clears the cells the bits take (same lattice, same field), so they don't print over the shading.
+        L('Clearing', 202, {shape: 'rect', aspect: 0.62, mode: 'snakes', size: 18, gap: 2, cut: 70, scale: 140, fill: B.ink}),
         L('Gold bits', 202, {shape: 'binary', aspect: 0.62, mode: 'snakes', size: 18, gap: 2, cut: 70, scale: 140, fill: B.gold}),
       ],
     },

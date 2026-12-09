@@ -91,6 +91,15 @@
       "category": "Generators",
       "description": "Draw Escher-style interlocking tiles in 16 symmetries, or generate them, and fill the frame with color, glyph detail and seamless motion loops. A kaleidoscope view folds a picture, video or webcam through the 17 wallpaper groups. Exports PNG, SVG and MP4.",
       "preview": "traxus.svg"
+    },
+    {
+      "id": "mida",
+      "name": "MIDA",
+      "app": "apps/mida",
+      "path": "mida/",
+      "category": "Generators",
+      "description": "Layered dot-grid systems: dots, bars, stars, characters or GLYF glyphs shown where noise fields, regions and a seed allow, with seamless motion and a pointer that reveals marks. Exports PNG, SVG, MP4, HTML and React.",
+      "preview": "mida.svg"
     }
   ]
 }

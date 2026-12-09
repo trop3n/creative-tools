@@ -26,7 +26,7 @@ function anyLayer(rng, o = {}) {
     shape: pick(SHAPES), mode: pick({...MODES, image: undefined}), zone: pick(ZONES),
     size: r(2, 40), gap: r(-10, 30), aspect: r(0.2, 3), rounding: rng() < 0.5 ? 0 : r(0, 100),
     x: r(-60, 60), y: r(-60, 60), scale: r(20, 300), cut: r(0, 90), range: rng() < 0.4 ? 0 : r(0, 100),
-    density: rng() < 0.5 ? 100 : r(10, 100), speed: 1 + Math.floor(rng() * 4), chars: '@#+-.', glyphs: ['a', 'b'],
+    density: rng() < 0.5 ? 100 : r(10, 100), speed: 1 + Math.floor(rng() * 4), invert: rng() < 0.2, chars: '@#+-.', glyphs: ['a', 'b'],
     pick: rng() < 0.5 ? 'field' : 'random', mouse: rng() < 0.5, mouseStrength: r(20, 100), salt: Math.floor(rng() * 1e6), ...o,
   });
 }
@@ -73,7 +73,7 @@ test('cleaning: junk falls back or clamps, cleaning twice changes nothing', () =
     seed: -4, background: 'blue', transparent: 'yes', frame: '5:2', customW: 3, customH: 1e6, long: 7, units: 9, motion: 'spin', along: 'up', loop: 999,
     picture: {w: 2, h: 2, data: 'nope'},
     layers: [null, {shape: 'hexagon', mode: 'mud', zone: 'moon', fill: '#ABC', stroke: 5, width: 99, size: -1, gap: 1e9, aspect: 0, rounding: 300, x: 1e5, y: -1e5,
-      scale: 1, cut: 101, range: -3, density: 1000, speed: 2.6, chars: 'ab\u0007' + 'x'.repeat(100), glyphs: ['g', '', 3, ...Array(9).fill('h')], pick: 'tone', salt: 2e6, name: '   '},
+      scale: 1, cut: 101, range: -3, density: 1000, speed: 2.6, invert: 1, chars: 'ab\u0007' + 'x'.repeat(100), glyphs: ['g', '', 3, ...Array(9).fill('h')], pick: 'tone', salt: 2e6, name: '   '},
     ...Array(20).fill({})],
   });
   assert.equal(junk.seed, 0);
@@ -89,6 +89,7 @@ test('cleaning: junk falls back or clamps, cleaning twice changes nothing', () =
   assert.equal(l.chars, 'ab' + 'x'.repeat(38));
   assert.deepEqual(l.glyphs, ['g', 'h', 'h', 'h', 'h', 'h']);
   assert.equal(l.pick, 'random');
+  assert.equal(l.invert, false);
   assert.equal(l.name, LAYER.name);
   assert.deepEqual(cleanScene(junk), junk);
   assert.equal(cleanScene(null).layers.length, 1, 'a scene always has a layer');
@@ -132,7 +133,7 @@ test('fields: every mode within [0, 1] for every motion and moment; Random is th
         const x = rng() * env.W, y = rng() * env.H, i = Math.floor(rng() * 100), j = Math.floor(rng() * 100);
         const f = fieldAt(layer, m, x, y, i, j, 77, env.W, env.H, null);
         assert.ok(f >= 0 && f <= 1, `${mode} ${motion} ${f}`);
-        if (mode === 'random') assert.equal(f, hash(i, j, 77 + 19));
+        if (mode === 'random') assert.equal(f, layer.invert ? 1 - hash(i, j, 77 + 19) : hash(i, j, 77 + 19));
       }
     }
   }
@@ -147,6 +148,9 @@ test('fields: Gradient falls from top to bottom; Picture reads the picture', () 
   assert.equal(fieldAt(img, m, 10, 10, 0, 0, 5, W0, H0, pic), 0);
   assert.equal(fieldAt(img, m, W0 - 1, 10, 0, 0, 5, W0, H0, pic), 1);
   assert.equal(fieldAt(img, m, -50, H0 + 50, 0, 0, 5, W0, H0, pic), 0, 'outside the frame it reads the nearest edge');
+  const light = cleanLayer({mode: 'image', invert: true});
+  assert.equal(fieldAt(light, m, 10, 10, 0, 0, 5, W0, H0, pic), 1, 'inverted: the light parts');
+  assert.equal(fieldAt(cleanLayer({mode: 'random', invert: true}), m, 1, 1, 3, 4, 5, W0, H0, null), 1 - hash(3, 4, 5 + 19));
 });
 
 test('regions: hand-picked points; ellipses stay inside the frame; Full frame takes everything', () => {
@@ -423,6 +427,7 @@ test('generator: 1,000 systems are valid, varied, and composed as carpet plus ac
   for (let k = 0; k < 1000; k++) {
     const sys = randomSystem(k + 1, {glyphIds: k % 2 ? glyphIds : []}), sc = cleanScene(sys);
     assert.deepEqual(cleanScene(sc), sc);
+    assert.deepEqual(JSON.parse(JSON.stringify(sc)), sc, 'a system reads back the same from JSON (no -0)');
     assert.deepEqual(sc.layers, sys.layers, 'generated layers are already clean');
     assert.ok(sys.layers.length >= 1 && sys.layers.length <= 6);
     assert.ok(sys.seed >= 0 && sys.seed <= 999999);

@@ -1,0 +1,6 @@
+@import "@astryxdesign/core/reset.css";
+@import "@astryxdesign/core/astryx.css";
+/* Binary and Characters layers draw in the suite's mono, bold. */
+@import "@fontsource/jetbrains-mono/latin-700.css";
+
+html, body, #root { height: 100%; }
