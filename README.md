@@ -76,6 +76,10 @@ rounded to even numbers so MP4 can encode it; LEELA has its own Custom export si
 4. Add an entry to `suite.json` and a preview SVG in `apps/launcher/src/previews/`.
 5. Start UI from an Astryx template (`npx astryx build "<idea>"`); see `.claude/CLAUDE.md`.
 
+Layout (pilot): MIDA lays its page out with `apps/mida/src/ui/shell.tsx`: what you're making in a left
+panel, the selection and the scene in tabs on the right, every export behind one Export button,
+and a bottom sheet on phones. The other tools are to adopt it by copying the file unchanged.
+
 Shared data: keys under `studio.shared.*` (`shared` in `@studio/core/storage`) are
 visible to every tool, because the whole suite is served from one origin.
 

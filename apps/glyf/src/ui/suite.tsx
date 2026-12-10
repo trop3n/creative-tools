@@ -182,7 +182,7 @@ export function SaveRecipeRow({kind = 'image', onSaved}: {kind?: 'image' | 'vide
   };
   return (
     <>
-      <InspectorRow label="Recipe">
+      <InspectorRow label={kind === 'video' ? 'MP4 recipe' : 'Recipe'}>
         <Button
           label={naming === null ? 'Save recipe…' : 'Cancel'}
           size="sm"
