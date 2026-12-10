@@ -3,7 +3,7 @@
 // cleanScene first, which fills gaps with defaults and clamps every number to its range.
 import {FRAME_RATIOS, CUSTOM, isFrame, frameRatio, frameDims, cleanSide} from '../frames.js';
 
-export const SHAPES = {dot: 'Dot', triangle: 'Triangle', rect: 'Rectangle', star: 'Rounded star', binary: 'Binary', ascii: 'Characters', glyph: 'GLYF glyphs'};
+export const SHAPES = {dot: 'Dot', triangle: 'Triangle', rect: 'Rectangle', star: 'Rounded star', binary: 'Binary', ascii: 'Characters', mosaic: 'Mosaic', glyph: 'GLYF glyphs'};
 export const MODES = {random: 'Random', smooth: 'Smooth noise', fractal: 'Fractal', snakes: 'Snakes', blobs: 'Blobs', waves: 'Waves', gradient: 'Gradient', image: 'Picture'};
 export const ZONES = {full: 'Full frame', diagonal: 'Diagonal', upper: 'Upper island', lower: 'Lower island', cross: 'Crosscurrent', orbit: 'Orbit'};
 export const MOTIONS = {none: 'None', slide: 'Slide', swirl: 'Swirl', evolve: 'Evolve'};
@@ -15,12 +15,15 @@ export const MAX_LAYERS = 12;
 export const MAX_GLYPHS = 6;
 export const MAX_CHARS = 40;
 export const MAX_SEED = 999999;
+// Aspect runs from tall slivers to lines wider than any frame (2 × 5,000 units beats the 4,096
+// long side, so a row of them has no seams); offsets reach past a long side.
+export const MIN_ASPECT = 0.1, MAX_ASPECT = 5000, MAX_OFFSET = 4096;
 export const PICTURE_SIDE = 400; // a picture's luminance is kept at most this many cells on its long side
 
 /** Shapes that draw text characters, and shapes that stretch with `aspect`. */
 export const isText = shape => shape === 'binary' || shape === 'ascii';
-export const isGlyphShape = shape => isText(shape) || shape === 'glyph';
-export const takesAspect = shape => shape === 'rect' || shape === 'ascii' || shape === 'glyph';
+export const isGlyphShape = shape => isText(shape) || shape === 'mosaic' || shape === 'glyph';
+export const takesAspect = shape => shape === 'rect' || shape === 'ascii' || shape === 'mosaic' || shape === 'glyph';
 /** Field modes that never move (they have no noise to move). */
 export const isStillMode = mode => mode === 'random' || mode === 'image';
 
@@ -75,10 +78,10 @@ export function cleanLayer(raw, d = LAYER) {
     hollow: bool(l.hollow, d.hollow),
     size: num(l.size, 1, 240, d.size),
     gap: num(l.gap, -80, 200, d.gap),
-    aspect: num(l.aspect, 0.1, 6, d.aspect),
+    aspect: num(l.aspect, MIN_ASPECT, MAX_ASPECT, d.aspect),
     rounding: num(l.rounding, 0, 100, d.rounding),
-    x: num(l.x, -300, 300, d.x),
-    y: num(l.y, -300, 300, d.y),
+    x: num(l.x, -MAX_OFFSET, MAX_OFFSET, d.x),
+    y: num(l.y, -MAX_OFFSET, MAX_OFFSET, d.y),
     scale: num(l.scale, 12, 400, d.scale),
     cut: num(l.cut, 0, 100, d.cut),
     range: num(l.range, 0, 100, d.range),

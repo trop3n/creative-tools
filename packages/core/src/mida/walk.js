@@ -3,11 +3,13 @@
 import {hash} from './noise.js';
 import {respondsToPointer} from './model.js';
 import {layerGeometry, layerMotion, fieldAt, inside} from './field.js';
+import {mosaicPieces} from './mosaic.js';
 
-/** How many glyphs a layer picks from: 2 for Binary, its characters, its GLYF glyphs; 0 for shapes. */
+/** How many glyphs a layer picks from: 2 for Binary, its characters (Mosaic: those it can draw), its GLYF glyphs; 0 for shapes. */
 export function glyphCount(layer) {
   if (layer.shape === 'binary') return 2;
   if (layer.shape === 'ascii') return Array.from(layer.chars).length;
+  if (layer.shape === 'mosaic') return mosaicPieces(layer.chars).length;
   if (layer.shape === 'glyph') return layer.glyphs.length;
   return 0;
 }
@@ -30,7 +32,7 @@ export function walkLayer(layer, sc, env, emit) {
   const {W, H} = env, pic = env.picture || null;
   if (!layer.density || (layer.mode === 'image' && !pic)) return 0;
   const n = glyphCount(layer);
-  if (layer.shape === 'glyph' && !n) return 0;
+  if ((layer.shape === 'glyph' || layer.shape === 'mosaic') && !n) return 0;
   const s = sc.seed + layer.salt, geo = layerGeometry(layer, W, H), {w, h, dx, dy} = geo;
   const m = layerMotion(layer, sc, geo, env.t || 0);
   const pointer = env.pointer || null, strength = pointer && respondsToPointer(layer) ? layer.mouseStrength / 100 : 0;

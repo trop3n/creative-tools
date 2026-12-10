@@ -3,6 +3,7 @@
 // <metadata id="mida">, so dropping a saved SVG back on MIDA reopens it.
 import {walkLayer} from './walk.js';
 import {traceMark, svgPen, fmt} from './shapes.js';
+import {mosaicPieces, traceMosaic} from './mosaic.js';
 import {isText, patternSize} from './model.js';
 import {MONO, MONO_WEIGHT} from './canvas.js';
 import {decodePicture} from './picture.js';
@@ -69,10 +70,11 @@ function layerSVG(layer, sc, env, li, defs, symbolFor, glyphs) {
     defs.push(`<mask id="${id}" maskUnits="userSpaceOnUse" x="-10000" y="-10000" width="20000" height="20000"><rect x="-10000" y="-10000" width="20000" height="20000" fill="#fff"/><g ${font} fill="#000">${all}</g></mask>`);
     return `<g${label}>${stroke} mask="url(#${id})">${all}</g></g>`;
   }
-  // Shapes.
-  const pen = svgPen(), own = weight && !layer.union && !layer.hollow, parts = [];
-  walkLayer(layer, sc, env, (x, y, w, h) => {
-    traceMark(pen, shape, x, y, w, h, layer.rounding);
+  // Shapes (and Mosaic pieces, which are shapes too).
+  const pen = svgPen(), own = weight && !layer.union && !layer.hollow, parts = [], pieces = shape === 'mosaic' ? mosaicPieces(layer.chars) : null;
+  walkLayer(layer, sc, env, (x, y, w, h, g) => {
+    if (pieces) traceMosaic(pen, pieces[g], x, y, w, h);
+    else traceMark(pen, shape, x, y, w, h, layer.rounding);
     if (own) parts.push(`<path d="${pen.d()}"/>`);
   });
   if (own) return `<g${label} fill="${layer.fill}" stroke="${layer.stroke}" stroke-width="${sw}" stroke-linejoin="round" paint-order="stroke">${parts.join('')}</g>`;

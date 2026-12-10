@@ -21,7 +21,8 @@ import {
 } from 'lucide-react';
 import {CUSTOM, fixedSize, fixedSizeLabel, frameIds, frameLabel} from '@studio/core/frames';
 import {
-  SHAPES, MODES, ZONES, MOTIONS, ALONG, PICKS, FRAMES, LONG_SIDES, MAX_LAYERS, MAX_GLYPHS, STARTERS, BRAND, isStillMode, takesAspect, sceneMoves,
+  SHAPES, MODES, ZONES, MOTIONS, ALONG, PICKS, FRAMES, LONG_SIDES, MAX_LAYERS, MAX_GLYPHS, STARTERS, BRAND, LAYER, isStillMode, takesAspect, sceneMoves,
+  MOSAIC_SETS, MOSAIC_DEFAULT, MIN_ASPECT, MAX_ASPECT, mosaicPieces, isMosaicChar,
 } from '@studio/core/mida';
 import {
   useStore, selected, attachCanvas, pointerMove, pointerLeave, keydown as engineKeydown, undo, redo, canUndo, canRedo, newSystem, shuffleSeed,
@@ -48,6 +49,15 @@ const frameOptions = () => frameIds(FRAMES).map(k => ({value: k, label: frameLab
 const longSideOptions = () => LONG_SIDES.map(v => ({value: String(v), label: `${v} px long side`}));
 const loopsOptions = [1, 2, 3, 4].map(n => ({value: String(n), label: `${n}`}));
 const BRAND_CHIPS = [BRAND.navy, BRAND.ink, BRAND.plum, BRAND.slate, BRAND.green, BRAND.gold, BRAND.mist];
+// Aspect runs on a log scale (0.1–400) so narrow slivers, squares and lines across the frame are all easy to reach.
+const ASPECT_SPAN = Math.log(MAX_ASPECT / MIN_ASPECT);
+const aspectToPos = (a: number) => (1000 * Math.log(a / MIN_ASPECT)) / ASPECT_SPAN;
+const posToAspect = (p: number) => {
+  const a = Math.min(MAX_ASPECT, Math.max(MIN_ASPECT, MIN_ASPECT * Math.exp((p / 1000) * ASPECT_SPAN)));
+  return a < 10 ? Math.round(a * 100) / 100 : a < 100 ? Math.round(a * 10) / 10 : Math.round(a);
+};
+const aspectLabel = (a: number) => (a < 10 ? a.toFixed(2) : a < 100 ? a.toFixed(1) : String(Math.round(a)));
+const isAsciiOnly = (s: string) => /^[\x20-\x7e]*$/.test(s);
 
 /* ================= stage ================= */
 export function Stage() {
@@ -152,7 +162,7 @@ function StartSection() {
         <NumberInput label="Seed" isLabelHidden size="sm" width={132} isIntegerOnly min={0} max={999999} value={s.scene.seed} onChange={v => setScene({seed: Math.round(Number(v)) || 0}, 'seed')} />
         <IconButton label="New seed" tooltip="New seed" size="sm" variant="ghost" icon={<Icon icon={Shuffle} size={ICON} />} onClick={shuffleSeed} />
       </InspectorRow>
-      <Text type="supporting">Eight starters in the brand colors. New system rolls 1–6 layers in the chosen colors; the seed changes every pattern but keeps the settings.</Text>
+      <Text type="supporting">16 starters in the brand colors. New system rolls 1–6 layers in the chosen colors; the seed changes every pattern but keeps the settings.</Text>
     </InspectorSection>
   );
 }
@@ -206,7 +216,7 @@ function MarkSection() {
   const [name, setName] = useState(l.name);
   useEffect(() => setName(l.name), [l.name, s.sel]);
   const commitName = () => { if (name.trim() && name.trim() !== l.name) setLayer({name: name.trim()}); else setName(l.name); };
-  const glyphs = l.shape === 'glyph';
+  const glyphs = l.shape === 'glyph', mosaic = l.shape === 'mosaic';
   return (
     <InspectorSection title="Marks">
       <InspectorRow label="Name">
@@ -232,7 +242,7 @@ function MarkSection() {
           width="100%"
           value={l.shape}
           options={entries(SHAPES)}
-          onChange={v => setLayer(v === 'glyph' && !l.glyphs.length ? {shape: v, glyphs: [firstGlyph()]} : v === 'ascii' && l.aspect === 1 ? {shape: v, aspect: 0.62} : {shape: v})}
+          onChange={v => setLayer(shapeChange(l, v))}
         />
       </InspectorRow>
       {l.shape === 'ascii' ? (
@@ -243,7 +253,8 @@ function MarkSection() {
         </InspectorRow>
       ) : null}
       {glyphs ? <GlyphPickers /> : null}
-      {l.shape === 'ascii' || glyphs ? (
+      {mosaic ? <MosaicRows /> : null}
+      {l.shape === 'ascii' || mosaic || glyphs ? (
         <InspectorRow label="Pick">
           <SegmentedControl label="Pick a glyph" size="sm" layout="fill" value={l.pick} onChange={v => setLayer({pick: v})}>
             {entries(PICKS).map(o => (
@@ -254,16 +265,43 @@ function MarkSection() {
       ) : null}
       <SliderRow label="Size" value={l.size} min={1} max={Math.max(120, l.size)} step={1} format={plain} onChange={v => setLayer({size: v}, 'size')} />
       <SliderRow label="Gap" value={l.gap} min={-40} max={Math.max(100, l.gap)} step={1} format={plain} onChange={v => setLayer({gap: v}, 'gap')} />
-      {takesAspect(l.shape) ? <SliderRow label="Aspect" value={l.aspect} min={0.1} max={Math.max(5, l.aspect)} step={0.01} format={v => v.toFixed(2)} onChange={v => setLayer({aspect: v}, 'aspect')} /> : null}
+      {takesAspect(l.shape) ? <SliderRow label="Aspect" value={aspectToPos(l.aspect)} min={0} max={1000} step={1} format={p => aspectLabel(posToAspect(p))} onChange={p => setLayer({aspect: posToAspect(p)}, 'aspect')} /> : null}
       {l.shape === 'rect' ? <SliderRow label="Rounding" value={l.rounding} min={0} max={100} step={1} format={pct} onChange={v => setLayer({rounding: v}, 'rounding')} /> : null}
-      <SliderRow label="Across" value={l.x} min={-150} max={150} step={1} format={plain} onChange={v => setLayer({x: v}, 'x')} />
-      <SliderRow label="Down" value={l.y} min={-150} max={150} step={1} format={plain} onChange={v => setLayer({y: v}, 'y')} />
+      <SliderRow label="Across" value={l.x} min={Math.min(-150, l.x)} max={Math.max(150, l.x)} step={1} format={plain} onChange={v => setLayer({x: v}, 'x')} />
+      <SliderRow label="Down" value={l.y} min={Math.min(-150, l.y)} max={Math.max(150, l.y)} step={1} format={plain} onChange={v => setLayer({y: v}, 'y')} />
       <Text type="supporting">
         {l.shape === 'ascii' ? 'Characters draw in the suite mono, bold; By field puts the first character where the field is strongest. ' : ''}
+        {mosaic ? (mosaicPieces(l.chars).length ? 'Mosaic draws block, line, arrow and mark characters as shapes that fill their cells, the same in every export; with no gap they join up. ' : 'None of these characters are Mosaic pieces; pick a set. ') : ''}
         {glyphs ? (usesStandIns() ? 'Open GLYF once to share its glyphs; until then a built-in set stands in. ' : 'Glyphs come from GLYF\'s set. ') : ''}
-        Sizes are in pattern units; Across and Down slide the lattice.
+        Sizes are in pattern units; Aspect stretches marks across (up to 5,000, for lines that span any frame); Across and Down slide the lattice.
       </Text>
     </InspectorSection>
+  );
+}
+
+/** The settings a shape change brings: a first glyph, narrow type, a Mosaic set, characters back from Mosaic. */
+function shapeChange(l: ReturnType<typeof selected>, v: string) {
+  if (v === 'glyph' && !l.glyphs.length) return {shape: v, glyphs: [firstGlyph()]};
+  if (v === 'ascii') return {shape: v, ...(l.aspect === 1 ? {aspect: 0.62} : {}), ...(isAsciiOnly(l.chars) ? {} : {chars: LAYER.chars})};
+  if (v === 'mosaic') return {shape: v, ...(l.shape === 'ascii' && l.aspect === 0.62 ? {aspect: 1} : {}), ...(Array.from(l.chars).every(isMosaicChar) ? {} : {chars: MOSAIC_DEFAULT})};
+  return {shape: v};
+}
+
+function MosaicRows() {
+  const l = selected();
+  const set = MOSAIC_SETS.find(s => s.chars === l.chars);
+  const options = [...MOSAIC_SETS.map(s => ({value: s.id, label: `${s.name}  ${s.chars}`})), ...(set ? [] : [{value: 'own', label: 'Your own'}])];
+  return (
+    <>
+      <InspectorRow label="Pieces">
+        <Selector label="Mosaic pieces" isLabelHidden size="sm" width="100%" value={set ? set.id : 'own'} options={options} onChange={v => { const s = MOSAIC_SETS.find(x => x.id === v); if (s) setLayer({chars: s.chars}); }} />
+      </InspectorRow>
+      <InspectorRow label="Characters">
+        <StackItem size="fill">
+          <TextInput label="Mosaic characters" isLabelHidden size="sm" width="100%" value={l.chars} onChange={v => { if (v) setLayer({chars: v}, 'chars'); }} />
+        </StackItem>
+      </InspectorRow>
+    </>
   );
 }
 

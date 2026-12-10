@@ -2,6 +2,7 @@
 // come through here. The marks come from walk.js.
 import {walkLayer} from './walk.js';
 import {traceMark, canvasPen} from './shapes.js';
+import {mosaicPieces, traceMosaic} from './mosaic.js';
 import {isText, isAnimated, respondsToPointer} from './model.js';
 
 /** The font for Binary and Characters layers (the suite's JetBrains Mono, bold). */
@@ -71,9 +72,10 @@ export function paintLayer(g, layer, sc, env, opts = {}) {
   // stroked and filled on its own, so overlapping outlines stay visible.
   const batches = [];
   let path = new P(), count = 0;
-  const pen = canvasPen(() => path), own = weight && !layer.union;
-  walkLayer(layer, sc, env, (x, y, w, h) => {
-    traceMark(pen, shape, x, y, w, h, layer.rounding);
+  const pen = canvasPen(() => path), own = weight && !layer.union, pieces = shape === 'mosaic' ? mosaicPieces(layer.chars) : null;
+  walkLayer(layer, sc, env, (x, y, w, h, gi) => {
+    if (pieces) traceMosaic(pen, pieces[gi], x, y, w, h);
+    else traceMark(pen, shape, x, y, w, h, layer.rounding);
     if (own) {
       g.stroke(path);
       if (!layer.hollow) g.fill(path);

@@ -98,7 +98,7 @@
       "app": "apps/mida",
       "path": "mida/",
       "category": "Generators",
-      "description": "Layered dot-grid systems: dots, bars, stars, characters or GLYF glyphs shown where noise fields, regions and a seed allow, with seamless motion and a pointer that reveals marks. Exports PNG, SVG, MP4, HTML and React.",
+      "description": "Layered dot-grid systems: dots, bars, stars, characters, teletext mosaic pieces, or GLYF glyphs shown where noise fields, regions, and a seed allow, with seamless motion and a pointer that reveals marks. Exports PNG, SVG, MP4, HTML, and React.",
       "preview": "mida.svg"
     }
   ]

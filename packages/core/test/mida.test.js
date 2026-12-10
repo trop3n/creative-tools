@@ -5,13 +5,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   hash, noise, noiseWrapped, rngFrom, clamp01,
-  SHAPES, MODES, ZONES, MOTIONS, ALONG, LAYER, SCENE, MAX_LAYERS, PICTURE_SIDE, cleanLayer, cleanScene, cleanPicture, hex, patternSize, outSize,
+  SHAPES, MODES, ZONES, MOTIONS, ALONG, LAYER, SCENE, MAX_LAYERS, PICTURE_SIDE, MIN_ASPECT, MAX_ASPECT, MAX_OFFSET, cleanLayer, cleanScene, cleanPicture, hex, patternSize, outSize,
   isAnimated, sceneMoves, takesAspect, respondsToPointer,
   layerGeometry, layerMotion, fieldAt, inside, walkLayer, layerMarks, glyphCount, pointerRadius,
   traceMark, svgPen, canvasPen, sceneSVG, readSvgMetadata, paintLayer, needsIsolation, createCompositor,
   pictureFromRGBA, decodePicture, darknessOf, pictureSize,
   randomLayer, randomSystem, paletteSet, BRAND, BRAND_SETS, STARTERS, starterScene, STAND_IN_GLYPHS, glyphSets,
   patternHtml, reactComponent, usesFont, usesPointer,
+  MOSAIC_SETS, MOSAIC_CHARS, MOSAIC_DEFAULT, mosaicPieces, mosaicOutline, traceMosaic, isMosaicChar,
 } from '../src/mida/index.js';
 
 const W0 = 640, H0 = 400;
@@ -85,7 +86,9 @@ test('cleaning: junk falls back or clamps, cleaning twice changes nothing', () =
   assert.equal(junk.layers.length, MAX_LAYERS);
   const l = junk.layers[0];
   assert.deepEqual([l.shape, l.mode, l.zone, l.fill, l.stroke, l.width], [LAYER.shape, LAYER.mode, LAYER.zone, '#aabbcc', LAYER.stroke, 16]);
-  assert.deepEqual([l.size, l.gap, l.aspect, l.rounding, l.x, l.y, l.scale, l.cut, l.range, l.density, l.speed, l.salt], [1, 200, 0.1, 100, 300, -300, 12, 100, 0, 100, 3, 999999]);
+  assert.deepEqual([l.size, l.gap, l.aspect, l.rounding, l.x, l.y, l.scale, l.cut, l.range, l.density, l.speed, l.salt], [1, 200, MIN_ASPECT, 100, MAX_OFFSET, -MAX_OFFSET, 12, 100, 0, 100, 3, 999999]);
+  assert.deepEqual([cleanLayer({aspect: 1e6}).aspect, cleanLayer({aspect: 360}).aspect, cleanLayer({x: 512}).x], [MAX_ASPECT, 360, 512]);
+  assert.ok(2 * MAX_ASPECT > 4096, 'a size-2 bar at the widest aspect is wider than the longest frame');
   assert.equal(l.chars, 'ab' + 'x'.repeat(38));
   assert.deepEqual(l.glyphs, ['g', 'h', 'h', 'h', 'h', 'h']);
   assert.equal(l.pick, 'random');
@@ -175,7 +178,7 @@ test('regions: hand-picked points; ellipses stay inside the frame; Full frame ta
 /** Every mark the rules allow, found by scanning a generous block of cells (no shortcuts). */
 function referenceMarks(layer, sc, env) {
   const {W, H, pointer, picture} = env, s = sc.seed + layer.salt, out = new Map();
-  if (!layer.density || (layer.mode === 'image' && !picture) || (layer.shape === 'glyph' && !layer.glyphs.length)) return out;
+  if (!layer.density || (layer.mode === 'image' && !picture) || (layer.shape === 'glyph' && !layer.glyphs.length) || (layer.shape === 'mosaic' && !glyphCount(layer))) return out;
   const w = layer.size * (takesAspect(layer.shape) ? layer.aspect : 1), h = layer.size, dx = Math.max(3, w + layer.gap), dy = Math.max(3, h + layer.gap);
   const m = layerMotion(layer, sc, layerGeometry(layer, W, H), env.t);
   const strength = pointer && layer.visible && layer.mouse && layer.mouseStrength > 0 ? layer.mouseStrength / 100 : 0, R = Math.min(W, H) * 0.18;
@@ -417,6 +420,135 @@ test('SVG: well formed, one element per mark when marks paint on their own, sett
   const ring = sceneOf([cleanLayer({union: true, hollow: true, size: 20, gap: -4, mode: 'random', cut: 30})]);
   assert.ok(/<mask id="mida-m0"[\s\S]*mask="url\(#mida-m0\)"/.test(sceneSVG(ring, {width: 640, height: 400})));
   assert.equal(readSvgMetadata('<svg><metadata id="mida">{broken</metadata></svg>'), null);
+});
+
+/* ---------- Mosaic pieces ---------- */
+/** Nonzero winding of the piece's outline at (u, v), relative to its centre. */
+function insidePiece({polys, circles}, u, v) {
+  let wind = 0;
+  for (const p of polys) {
+    for (let i = 0; i < p.length; i += 2) {
+      const x1 = p[i], y1 = p[i + 1], x2 = p[(i + 2) % p.length], y2 = p[(i + 3) % p.length];
+      if (y1 <= v ? y2 > v && (x2 - x1) * (v - y1) - (u - x1) * (y2 - y1) > 0 : y2 <= v && (x2 - x1) * (v - y1) - (u - x1) * (y2 - y1) < 0) wind += y1 <= v ? 1 : -1;
+    }
+  }
+  return wind !== 0 || circles.some(([cx, cy, r]) => Math.hypot(u - cx, v - cy) < r);
+}
+const signedArea = p => { let s = 0; for (let i = 0; i < p.length; i += 2) s += p[i] * p[(i + 3) % p.length] - p[(i + 2) % p.length] * p[i + 1]; return s / 2; };
+
+test('mosaic: every piece stays in its cell and runs clockwise; blocks and triangles cover exactly their part', () => {
+  const FILL = {
+    '█': () => true, '▀': (u, v) => v < 0, '▄': (u, v) => v > 0, '▌': u => u < 0, '▐': u => u > 0,
+    '▘': (u, v) => u < 0 && v < 0, '▝': (u, v) => u > 0 && v < 0, '▖': (u, v) => u < 0 && v > 0, '▗': (u, v) => u > 0 && v > 0,
+    '▚': (u, v) => u * v > 0, '▞': (u, v) => u * v < 0,
+    '▙': (u, v) => !(u > 0 && v < 0), '▛': (u, v) => !(u > 0 && v > 0), '▜': (u, v) => !(u < 0 && v > 0), '▟': (u, v) => !(u < 0 && v < 0),
+    '◢': (u, v) => u + v > 0, '◣': (u, v) => v > u, '◤': (u, v) => u + v < 0, '◥': (u, v) => u > v,
+  };
+  assert.ok(MOSAIC_CHARS.length >= 60);
+  for (const set of MOSAIC_SETS) assert.ok(Array.from(set.chars).every(isMosaicChar), set.name);
+  assert.ok(Array.from(MOSAIC_DEFAULT).every(isMosaicChar));
+  for (const ch of Array.from(MOSAIC_CHARS)) for (const [w, h] of [[20, 20], [30, 18], [12, 40]]) {
+    const o = mosaicOutline(ch, w, h), a = w / 2, b = h / 2;
+    assert.ok(o.polys.length + o.circles.length > 0, `${ch} draws`);
+    for (const p of o.polys) {
+      for (let i = 0; i < p.length; i += 2) assert.ok(Math.abs(p[i]) <= a + 1e-9 && Math.abs(p[i + 1]) <= b + 1e-9, `${ch} ${w}×${h} stays in its cell`);
+      assert.ok(signedArea(p) > 0, `${ch} runs clockwise on screen`);
+    }
+    for (const [cx, cy, r] of o.circles) assert.ok(Math.abs(cx) + r <= a + 1e-9 && Math.abs(cy) + r <= b + 1e-9, `${ch} circle in its cell`);
+    // Blocks and triangles, sampled off every edge: inside exactly where the character says.
+    if (FILL[ch]) {
+      const N = 60;
+      let on = 0;
+      for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+        const u = -1 + (2 * (i + 0.37)) / N, v = -1 + (2 * (j + 0.61)) / N, want = FILL[ch](u, v);
+        assert.equal(insidePiece(o, u * a, v * b), want, `${ch} ${w}×${h} at ${u.toFixed(2)},${v.toFixed(2)}`);
+        on += want;
+      }
+      // And exactly: the outlines' area is the quarters, halves or whole cell the samples saw.
+      const area = o.polys.reduce((s, p) => s + signedArea(p), 0), share = Math.round((on / (N * N)) * 4) / 4;
+      assert.ok(Math.abs(area - share * w * h) < 1e-9, `${ch} ${w}×${h} covers ${share} of its cell (${area / (w * h)})`);
+    }
+  }
+});
+
+test('mosaic: lines and diagonals reach the edges they name and no others, so pieces join with no gap', () => {
+  const ARMS = {'━': 'EW', '┃': 'NS', '┏': 'ES', '┓': 'SW', '┗': 'NE', '┛': 'NW', '┣': 'NES', '┫': 'NSW', '┳': 'ESW', '┻': 'NEW', '╋': 'NESW'};
+  const light = {'─': '━', '│': '┃', '┌': '┏', '┐': '┓', '└': '┗', '┘': '┛', '├': '┣', '┤': '┫', '┬': '┳', '┴': '┻', '┼': '╋'};
+  for (const [w, h] of [[20, 20], [30, 18]]) {
+    const a = w / 2, b = h / 2, e = 1e-6;
+    for (const [ch, arms] of [...Object.entries(ARMS), ...Object.entries(light).map(([l, hv]) => [l, ARMS[hv]])]) {
+      const o = mosaicOutline(ch, w, h);
+      assert.equal(o.polys.length, 1, `${ch} is one outline (so Outline only shows no seams)`);
+      assert.ok(insidePiece(o, 0, 0), `${ch} centre`);
+      const at = {N: [0, -b + e], E: [a - e, 0], S: [0, b - e], W: [-a + e, 0]};
+      for (const [dir, [u, v]] of Object.entries(at)) assert.equal(insidePiece(o, u, v), arms.includes(dir), `${ch} ${w}×${h} edge ${dir}`);
+      const heavy = Object.keys(ARMS).includes(ch), t = (heavy ? 0.12 : 0.05) * Math.min(w, h);
+      assert.ok(!insidePiece(o, t + 0.01, t + 0.01) && insidePiece(o, t - 0.01, t - 0.01), `${ch} line weight`);
+    }
+    // Diagonals run corner to corner; with no gap the next cell's band meets them at the corner.
+    const corner = {TL: [-a + e, -b + e], TR: [a - e, -b + e], BL: [-a + e, b - e], BR: [a - e, b - e]};
+    for (const [ch, on] of [['╱', ['TR', 'BL']], ['╲', ['TL', 'BR']], ['╳', ['TL', 'TR', 'BL', 'BR']]]) {
+      const o = mosaicOutline(ch, w, h);
+      for (const [k, [u, v]] of Object.entries(corner)) assert.equal(insidePiece(o, u, v), on.includes(k), `${ch} corner ${k}`);
+      assert.ok(insidePiece(o, 0, 0), `${ch} centre`);
+    }
+  }
+  // Arrows point the way they say: the tip side of the centre is covered, the far side's edge is not.
+  const dirs = {'→': [1, 0], '↘': [1, 1], '↓': [0, 1], '↙': [-1, 1], '←': [-1, 0], '↖': [-1, -1], '↑': [0, -1], '↗': [1, -1]};
+  for (const [ch, [dx, dy]] of Object.entries(dirs)) {
+    const o = mosaicOutline(ch, 20, 20), n = Math.hypot(dx, dy), tip = 8.2;
+    assert.ok(insidePiece(o, (dx / n) * tip, (dy / n) * tip), `${ch} tip`);
+    assert.ok(!insidePiece(o, (dx / n) * -9, (dy / n) * -9), `${ch} tail ends inside the cell`);
+    // The head is wider than the tail.
+    const px = -dy / n, py = dx / n;
+    assert.ok(insidePiece(o, (dx / n) * 3 + px * 4, (dy / n) * 3 + py * 4) && !insidePiece(o, (dx / n) * -3 + px * 4, (dy / n) * -3 + py * 4), `${ch} head`);
+  }
+});
+
+test('mosaic: layers draw the characters they can, the same on canvas and in SVG, with no font', () => {
+  assert.deepEqual(mosaicPieces('a▚b▞→@'), ['▚', '▞', '→']);
+  const layer = cleanLayer({shape: 'mosaic', chars: 'a▚▞→', mode: 'random', cut: 0, size: 20, gap: 0}), sc = sceneOf([layer]);
+  assert.equal(glyphCount(layer), 3);
+  const marks = layerMarks(layer, sc, envOf(sc));
+  assert.ok(marks.length > 500 && marks.every(m => m.g >= 0 && m.g < 3) && new Set(marks.map(m => m.g)).size === 3);
+  assert.equal(layerMarks(cleanLayer({shape: 'mosaic', chars: 'abc'}), sc, envOf(sc)).length, 0, 'nothing it can draw: no marks');
+  // Canvas and SVG trace the same pieces.
+  const ops = [];
+  const rec = new Proxy({}, {get: (_, k) => (...a) => ops.push([k, ...a])});
+  const pen = canvasPen(() => rec), svg = svgPen();
+  for (const ch of Array.from(MOSAIC_CHARS)) {
+    ops.length = 0;
+    traceMosaic(pen, ch, 10, 20, 16, 12);
+    traceMosaic(svg, ch, 10, 20, 16, 12);
+    const d = svg.d();
+    assert.equal(ops.filter(o => o[0] === 'moveTo').length, (d.match(/M/g) || []).length, `${ch} the same subpaths`);
+  }
+  const out = sceneSVG(sc, {width: 640, height: 400});
+  assert.ok(/<g data-layer="Layer"><path d="M/.test(out) && !/<text/.test(out), 'Mosaic writes paths, not text');
+  assert.equal(usesFont(sc), false, 'the HTML page needs no font for Mosaic');
+  // Painting fills the pieces in batches, like shapes.
+  const g = recordingContext();
+  paintLayer(g, layer, sc, envOf(sc), {Path2D: StubPath});
+  assert.ok(g.log.filter(o => o[0] === 'fill').length >= 1 && !g.log.some(o => o[0] === 'fillText'));
+});
+
+test('long bars: lines wider than the frame span every row with no seams, in any frame and size', () => {
+  const cases = [[{aspect: 360, size: 3, x: 512}, '16:9', 1024], [{aspect: 360, size: 3, x: 512}, '9:16', 1024], [{aspect: MAX_ASPECT, size: 2}, 'led', 4096], [{aspect: MAX_ASPECT, size: 2}, '1:1', 256]];
+  for (const [o, frame, units] of cases) {
+    const lines = cleanLayer({shape: 'rect', gap: 5, mode: 'random', cut: 0, ...o});
+    const sc = sceneOf([lines], {frame, units}), env = envOf(sc), rows = new Map();
+    for (const m of layerMarks(lines, sc, env)) {
+      if (!rows.has(m.y)) rows.set(m.y, []);
+      rows.get(m.y).push([m.x - m.w / 2, m.x + m.w / 2]);
+    }
+    assert.ok(rows.size >= Math.floor(env.H / (lines.size + 5)), `${frame} ${units}: a line every row (${rows.size})`);
+    for (const [y, spans] of rows) {
+      spans.sort((p, q) => p[0] - q[0]);
+      let reach = 0;
+      for (const [x0, x1] of spans) { if (reach >= env.W) break; assert.ok(x0 <= reach + 1e-9, `${units}: row ${y} has a gap at ${reach}`); reach = Math.max(reach, x1); }
+      assert.ok(reach >= env.W, `${units}: row ${y} reaches the right edge`);
+    }
+  }
 });
 
 /* ---------- the generator ---------- */
