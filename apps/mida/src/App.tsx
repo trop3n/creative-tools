@@ -6,7 +6,7 @@ import * as stylex from '@stylexjs/stylex';
 import {LayerProvider} from '@astryxdesign/core/Layer';
 import {Theme} from '@astryxdesign/core/theme';
 import {useToast} from '@astryxdesign/core/Toast';
-import {studioTheme} from '@studio/theme';
+import {studioNextTheme} from '@studio/theme/next';
 import {S, saved} from './engine/core.js';
 import {openFile, init} from './engine/live.js';
 import {Stage, StageToolbar, SystemPanel, LayerTab, SceneTab, ExportBody, ExportSubtitle} from './ui/views';
@@ -60,7 +60,7 @@ export default function App() {
   const openTab = (id: string) => { setTab(id); saved.set('tab', id); };
 
   return (
-    <Theme theme={studioTheme} mode={appearance}>
+    <Theme theme={studioNextTheme} mode={appearance}>
       <LayerProvider>
         <ToastBridge />
         <ToolShell

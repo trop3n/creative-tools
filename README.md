@@ -79,6 +79,8 @@ rounded to even numbers so MP4 can encode it; LEELA has its own Custom export si
 Layout (pilot): MIDA lays its page out with `apps/mida/src/ui/shell.tsx`: what you're making in a left
 panel, the selection and the scene in tabs on the right, every export behind one Export button,
 and a bottom sheet on phones. The other tools are to adopt it by copying the file unchanged.
+MIDA also uses the pilot look, `@studio/theme/next` (Inter, filled fields, thin sliders, monochrome
+chrome); the other tools still use `@studio/theme`.
 
 Shared data: keys under `studio.shared.*` (`shared` in `@studio/core/storage`) are
 visible to every tool, because the whole suite is served from one origin.
@@ -91,5 +93,6 @@ visible to every tool, because the whole suite is served from one origin.
 
 ## Theme
 
-The theme source is `packages/theme/themes/studio/studio.theme.ts`. Change it from
+The theme source is `packages/theme/themes/studio/studio.theme.ts`. The pilot theme, studio-next, extends it from
+`themes/studio-next/studio-next.theme.ts`; rebuild it with `npx astryx theme build themes/studio-next/studio-next.theme.ts`. Change it from
 `packages/theme` with `npx astryx experimental theme editor set studio <thing> <value>`.

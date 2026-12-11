@@ -16,20 +16,30 @@ import {Theme, defineTheme} from '@astryxdesign/core/theme';
 export const LABEL_COLUMN = 80;
 export const ICON = 'sm' as const;
 
+// Color chips: 20 px circles with a faint inner ring (so light colors still show an edge); the
+// chosen one gets a ring with a gap. The picker's swatch is a pill, so it reads as the editable one.
+// (No light-dark() here: the app's CSS step rewrites it in a way that breaks a box-shadow.)
+const RING = 'inset 0 0 0 1px color-mix(in srgb, var(--color-text-primary) 16%, transparent)';
 const styles = stylex.create({
   labelColumn: {flexShrink: 0},
   swatch: {
-    width: 'var(--spacing-7)',
-    height: 'var(--spacing-7)',
+    width: 'var(--spacing-5)',
+    height: 'var(--spacing-5)',
     flexShrink: 0,
     padding: 0,
-    borderWidth: '1px',
-    borderStyle: 'solid',
-    borderColor: 'var(--color-border-emphasized)',
-    borderRadius: 'var(--radius-element)',
+    borderWidth: 0,
+    borderRadius: 'var(--radius-full)',
+    boxShadow: RING,
     cursor: 'pointer',
+    transitionProperty: 'box-shadow, transform',
+    transitionDuration: 'var(--duration-fast-min)',
   },
-  swatchOn: {outlineWidth: '2px', outlineStyle: 'solid', outlineColor: 'var(--color-accent)', outlineOffset: '1px'},
+  // Chips that only show a color (the layer list) don't react to the pointer.
+  still: {cursor: 'default'},
+  grows: {transform: {default: null, ':hover': 'scale(1.1)'}},
+  pill: {width: 'var(--spacing-8)'},
+  swatchOn: {boxShadow: `${RING}, 0 0 0 2px var(--color-background-surface), 0 0 0 3.5px var(--color-accent)`},
+  value: {width: 44, flexShrink: 0, textAlign: 'end'},
   plane: {
     position: 'relative',
     height: 160,
@@ -57,11 +67,12 @@ const paint = stylex.create({
   planeThumb: (s: number, v: number) => ({insetInlineStart: `${s}%`, insetBlockStart: `${100 - v}%`}),
   fill: (color: string) => ({backgroundColor: color}),
 });
-// The hue rail is a Slider whose track is the only custom paint.
+// The hue rail is a Slider painted with the hues; its thumb matches the suite's (studio-next).
 const hueTheme = defineTheme({
   name: 'mida-hue',
   components: {
-    'slider-track': {base: {backgroundImage: 'linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)'}},
+    'slider-track': {base: {height: '8px', backgroundImage: 'linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00)'}},
+    'slider-thumb': {base: {width: '14px', height: '14px', backgroundColor: '#fbfbfb', boxShadow: '0 0 0 1px #00000033, 0 1px 3px #00000040'}},
   },
 });
 
@@ -69,12 +80,12 @@ export function InspectorRow({label, hAlign, children}: {label: string; hAlign?:
   return (
     <HStack gap={2} vAlign="center">
       <HStack width={LABEL_COLUMN} xstyle={styles.labelColumn}>
-        <Text type="label" color="secondary" maxLines={1}>
+        <Text type="body" color="secondary" maxLines={1}>
           {label}
         </Text>
       </HStack>
       <StackItem size="fill">
-        <HStack gap={1} vAlign="center" hAlign={hAlign} wrap="wrap">
+        <HStack gap={1.5} vAlign="center" hAlign={hAlign} wrap="wrap">
           {children}
         </HStack>
       </StackItem>
@@ -111,12 +122,16 @@ export function SliderRow({label, value, min, max, step, format, onChange, isDis
           step={step ?? 1}
           value={value}
           onChange={(v: number) => onChange(v)}
-          valueDisplay="text"
+          valueDisplay="none"
           formatValue={format}
           isDisabled={isDisabled}
           disabledMessage={isDisabled ? 'Not available right now' : undefined}
         />
       </StackItem>
+      {/* The value in a fixed column, so every track ends at the same place. */}
+      <Text type="body" color="secondary" hasTabularNumbers maxLines={1} xstyle={styles.value} aria-hidden="true">
+        {format ? format(value) : String(value)}
+      </Text>
     </InspectorRow>
   );
 }
@@ -220,7 +235,7 @@ export function Swatch({label, value, onChange}: {label: string; value: string; 
           <ColorPicker value={value} onChange={onChange} />
         </VStack>
       }>
-      <button type="button" aria-label={`${label}, ${value}. Open picker`} {...stylex.props(styles.swatch, paint.fill(value))} />
+      <button type="button" aria-label={`${label}, ${value}. Open picker`} title={value} {...stylex.props(styles.swatch, styles.pill, styles.grows, paint.fill(value))} />
     </Popover>
   );
 }
@@ -236,7 +251,7 @@ export function PresetChip({color, isOn, onPick, label}: {color: string; isOn: b
       disabled={!onPick}
       title={onPick ? color : `${label} ${color}`}
       onClick={onPick}
-      {...stylex.props(styles.swatch, paint.fill(color), isOn && styles.swatchOn)}
+      {...stylex.props(styles.swatch, paint.fill(color), onPick ? styles.grows : styles.still, isOn && styles.swatchOn)}
     />
   );
 }
